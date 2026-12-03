@@ -23,38 +23,53 @@ st.markdown(
     <style>
     .main-header {
         background: linear-gradient(135deg, #0f294a 0%, #1e4e8c 100%);
-        padding: 1.4rem 1.8rem;
+        padding: 1.3rem 1.7rem;
         border-radius: 10px;
         color: white;
-        margin-bottom: 1.2rem;
+        margin-bottom: 1.1rem;
         border-bottom: 4px solid #f59e0b;
     }
     .main-header h1 {
         margin: 0;
-        font-size: 1.65rem;
+        font-size: 1.55rem;
         font-weight: 700;
     }
     .main-header p {
-        margin: 0.35rem 0 0 0;
-        font-size: 0.95rem;
+        margin: 0.3rem 0 0 0;
+        font-size: 0.92rem;
         color: #dbeafe;
+    }
+    .team-strip {
+        margin-top: 0.65rem;
+        padding-top: 0.55rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 0.86rem;
+        color: #fef3c7;
+        font-weight: 600;
     }
     .metric-card {
         background-color: #f8fafc;
         border: 1px solid #cbd5e1;
         border-top: 3px solid #1e3a5f;
         border-radius: 8px;
-        padding: 0.9rem 1rem;
+        padding: 0.85rem 1rem;
         text-align: center;
     }
     .metric-val {
-        font-size: 1.45rem;
+        font-size: 1.4rem;
         font-weight: 700;
         color: #0f294a;
     }
     .metric-lbl {
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         color: #475569;
+    }
+    .score-box {
+        border-radius: 10px;
+        padding: 1rem;
+        text-align: center;
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
     }
     </style>
     """,
@@ -108,7 +123,7 @@ def query_hf_api(model_id: str, text: str, hf_token: str):
     return None
 
 
-def fallback_lexicon_scores(text: str, has_eth: bool, has_lat: bool):
+def fallback_lexicon_scores(text: str):
     t = text.lower()
     pos_terms = [
         "good", "great", "amazing", "best", "love", "thanks", "thank", "proud", "brilliant",
@@ -127,14 +142,12 @@ def fallback_lexicon_scores(text: str, has_eth: bool, has_lat: bool):
     is_question = "?" in t or any(q in t for q in ["how", "what", "why", "when", "እንዴት", "መቼ", "ምን", "ወይ", "indet", "endate"])
 
     if pos_hits > neg_hits:
-        p = np.array([0.06, 0.14, 0.80])
+        return np.array([0.05, 0.12, 0.83])
     elif neg_hits > pos_hits:
-        p = np.array([0.78, 0.16, 0.06])
+        return np.array([0.81, 0.14, 0.05])
     elif is_question:
-        p = np.array([0.14, 0.76, 0.10])
-    else:
-        p = np.array([0.15, 0.68, 0.17])
-    return p
+        return np.array([0.12, 0.78, 0.10])
+    return np.array([0.14, 0.70, 0.16])
 
 
 def predict_hybrid_sentiment(raw_text: str, hf_token: str = ""):
@@ -164,7 +177,7 @@ def predict_hybrid_sentiment(raw_text: str, hf_token: str = ""):
         p_xlmr = p_xlmr / np.sum(p_xlmr)
         mode = "Live Transformer Ensemble (HF Inference API)"
     else:
-        p_xlmr = fallback_lexicon_scores(cleaned, has_ethiopic, has_latin)
+        p_xlmr = fallback_lexicon_scores(cleaned)
         mode = "Script-Aware Simplex Scorer (Enter HF Token in Sidebar for Live Cloud Transformer Weights)"
 
     if has_ethiopic and amh_res:
@@ -198,7 +211,13 @@ with st.sidebar:
     st.markdown("### 🏛️ Addis Ababa University")
     st.caption("College of Technology and Built Environment")
     st.markdown("---")
-    st.markdown("**Author:** Kalkidan Zenebe")
+    st.markdown("**Group Members:**")
+    st.markdown(
+        "1. **Kalkidan Zenebe** (`GSR/3488/19`)\n"
+        "2. **Fitsum Asegahegn** (`GSR/4688/19`)\n"
+        "3. **Feven Gurju** (`GSR/8812/19`)"
+    )
+    st.markdown("---")
     st.markdown("**Project:** Unsupervised NLP & Sentiment Clustering")
     st.markdown("**Target Domain:** Commercial Bank of Ethiopia (CBE)")
     st.markdown("---")
@@ -222,7 +241,10 @@ st.markdown(
     """
     <div class="main-header">
         <h1>🏦 Unsupervised Sentiment Clustering of Multilingual CBE YouTube Comments</h1>
-        <p>Script-Aware Hybrid Representation (Amharic-BERT + XLM-RoBERTa) • Clustering Benchmark • External Human Validation</p>
+        <p>Addis Ababa University • Script-Aware Hybrid Representation (Amharic-BERT + XLM-RoBERTa) • External Validation</p>
+        <div class="team-strip">
+            Group Members: &nbsp; 1. Kalkidan Zenebe (GSR/3488/19) &nbsp;|&nbsp; 2. Fitsum Asegahegn (GSR/4688/19) &nbsp;|&nbsp; 3. Feven Gurju (GSR/8812/19)
+        </div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -255,11 +277,11 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # =============================================================================
 with tab1:
     st.subheader("Test Any CBE Comment in Real Time")
-    st.write("Enter a comment in **Amharic (Ge'ez)**, **English**, **Romanized Amharic**, or **Code-Switched text** to see script detection, ensemble weighting, and 3D sentiment simplex probabilities.")
+    st.write("Enter a comment in **Amharic (Ge'ez)**, **English**, **Romanized Amharic**, or **Code-Switched text** to output **Positive**, **Neutral**, and **Negative** probabilities.")
 
     presets = {
         "Custom Input...": "",
-        "Positive (Amharic + Emoji)": "ቀጥታ ከውሃ ፍብሪኳውች ጋር በጋራ ቢስራ የተሻለ ይመስለለኛል።❤❤❤",
+        "Positive (Amharic + Emoji)": "የንግድ ባንክ ሞባይል ባንኪንግ በጣም ምርጥ ነው እናመሰግናለን 👍",
         "Positive (English Praise)": "The unsung pillar of the nation, Commercial Bank of Ethiopia! Amazing mobile app.",
         "Neutral (Customer Support Question)": "ከሃገር ዉጭ ያለነው ፈይዳ መታወቂያ የለንም ምን ማደረግ አለበን?",
         "Neutral (Romanized Amharic Inquiry)": "Block kale endate neu memelese michaleu?",
@@ -271,7 +293,7 @@ with tab1:
     user_text = st.text_area(
         "Comment Text:",
         value=presets[selected_preset] if selected_preset != "Custom Input..." else "የንግድ ባንክ ሞባይል ባንኪንግ በጣም ምርጥ ነው እናመሰግናለን 👍",
-        height=100,
+        height=95,
     )
 
     if st.button("Analyze Sentiment Cluster", type="primary"):
@@ -281,39 +303,52 @@ with tab1:
             with st.spinner("Running Script-Aware Hybrid Ensemble..."):
                 res = predict_hybrid_sentiment(user_text, hf_token_input)
 
-            c1, c2 = st.columns([1.1, 1.3])
-            with c1:
-                sent = res["predicted_sentiment"]
-                badge_color = {"Positive": "#16a34a", "Neutral": "#475569", "Negative": "#dc2626"}[sent]
-                st.markdown(
-                    f"""
-                    <div style="padding:1.2rem; border-radius:8px; border-left:6px solid {badge_color}; background:#f8fafc;">
-                        <div style="font-size:0.85rem; color:#64748b;">PREDICTED CLUSTER</div>
-                        <div style="font-size:1.8rem; font-weight:700; color:{badge_color};">{sent}</div>
-                        <div style="margin-top:0.5rem; font-size:0.88rem;"><b>Detected Script:</b> {res['script_type']}</div>
-                        <div style="font-size:0.88rem;"><b>Amharic-BERT Weight (w_amh):</b> {res['w_amh']:.2f} | <b>XLM-R Weight:</b> {1 - res['w_amh']:.2f}</div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-                st.caption(f"Engine: {res['mode']}")
+            pred = res["predicted_sentiment"]
+            p_pos = res["probs"]["Positive"]
+            p_neu = res["probs"]["Neutral"]
+            p_neg = res["probs"]["Negative"]
+            badge_color = {"Positive": "#16a34a", "Neutral": "#475569", "Negative": "#dc2626"}[pred]
 
-            with c2:
-                prob_df = pd.DataFrame({
-                    "Sentiment": ["Negative", "Neutral", "Positive"],
-                    "Probability": [res["probs"]["Negative"], res["probs"]["Neutral"], res["probs"]["Positive"]],
-                })
-                fig_prob = px.bar(
-                    prob_df,
-                    x="Sentiment",
-                    y="Probability",
-                    color="Sentiment",
-                    text_auto=".3f",
-                    color_discrete_map={"Negative": "#dc2626", "Neutral": "#64748b", "Positive": "#16a34a"},
-                    title="3D Sentiment Simplex Probability Vector",
-                )
-                fig_prob.update_layout(yaxis_range=[0, 1.08], showlegend=False, height=300)
-                st.plotly_chart(fig_prob, use_container_width=True)
+            st.markdown(
+                f"""
+                <div style="padding:1rem 1.2rem; border-radius:8px; border-left:6px solid {badge_color}; background:#f8fafc; margin-bottom:1rem;">
+                    <div style="font-size:0.82rem; color:#64748b;">PREDICTED SENTIMENT CLUSTER</div>
+                    <div style="font-size:1.75rem; font-weight:800; color:{badge_color};">{pred.upper()}</div>
+                    <div style="margin-top:0.35rem; font-size:0.88rem;">
+                        <b>Detected Script:</b> {res['script_type']} &nbsp;|&nbsp;
+                        <b>Amharic-BERT Weight (w_amh):</b> {res['w_amh']:.2f} &nbsp;|&nbsp;
+                        <b>XLM-R Weight:</b> {1 - res['w_amh']:.2f}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            s1, s2, s3 = st.columns(3)
+            with s1:
+                st.markdown(f'<div class="score-box" style="border-top:4px solid #16a34a;"><div style="color:#16a34a; font-weight:700;">POSITIVE</div><div style="font-size:1.6rem; font-weight:800;">{p_pos*100:.1f}%</div></div>', unsafe_allow_html=True)
+            with s2:
+                st.markdown(f'<div class="score-box" style="border-top:4px solid #64748b;"><div style="color:#475569; font-weight:700;">NEUTRAL</div><div style="font-size:1.6rem; font-weight:800;">{p_neu*100:.1f}%</div></div>', unsafe_allow_html=True)
+            with s3:
+                st.markdown(f'<div class="score-box" style="border-top:4px solid #dc2626;"><div style="color:#dc2626; font-weight:700;">NEGATIVE</div><div style="font-size:1.6rem; font-weight:800;">{p_neg*100:.1f}%</div></div>', unsafe_allow_html=True)
+
+            st.write("")
+            prob_df = pd.DataFrame({
+                "Sentiment": ["Positive", "Neutral", "Negative"],
+                "Probability": [p_pos, p_neu, p_neg],
+            })
+            fig_prob = px.bar(
+                prob_df,
+                x="Sentiment",
+                y="Probability",
+                color="Sentiment",
+                text_auto=".3f",
+                color_discrete_map={"Positive": "#16a34a", "Neutral": "#64748b", "Negative": "#dc2626"},
+                title="3D Sentiment Simplex Probability Vector",
+            )
+            fig_prob.update_layout(yaxis_range=[0, 1.08], showlegend=False, height=290)
+            st.plotly_chart(fig_prob, use_container_width=True)
+            st.caption(f"Engine: {res['mode']}")
 
 # =============================================================================
 # TAB 2: CORPUS & CLUSTER EXPLORER
@@ -381,7 +416,7 @@ with tab2:
         m3.error("**Negative Medoid** `(0.71, 0.23, 0.07)`\n\n*\"የዛሬው እንግዳ ደግሞ ከየት የመጣ ነው? What he says is nonesense\"*")
 
         st.markdown("#### Comment Records Table")
-        display_cols = [c for c in ["comment_id", "cleaned_text", "language", "source_platform", "prob_neg", "prob_neu", "prob_pos", "predicted_sentiment"] if c in filtered.columns]
+        display_cols = [c for c in ["comment_id", "cleaned_text", "language", "source_platform", "prob_pos", "prob_neu", "prob_neg", "predicted_sentiment"] if c in filtered.columns]
         st.dataframe(filtered[display_cols].head(250), use_container_width=True, height=340)
 
 # =============================================================================
