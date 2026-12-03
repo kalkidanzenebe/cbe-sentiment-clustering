@@ -5,7 +5,6 @@ import requests
 import numpy as np
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
@@ -93,14 +92,19 @@ def clean_comment(text: str) -> str:
 
 
 def query_hf_api(model_id: str, text: str, hf_token: str):
-    headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
-    url = f"https://api-inference.huggingface.co/models/{model_id}"
-    resp = requests.post(url, headers=headers, json={"inputs": text}, timeout=12)
-    if resp.status_code == 200:
-        data = resp.json()
-        if isinstance(data, list) and len(data) > 0:
-            scores = data[0] if isinstance(data[0], list) else data
-            return {item["label"].lower(): float(item["score"]) for item in scores}
+    if not hf_token:
+        return None
+    try:
+        headers = {"Authorization": f"Bearer {hf_token}"}
+        url = f"https://router.huggingface.co/hf-inference/models/{model_id}"
+        resp = requests.post(url, headers=headers, json={"inputs": text}, timeout=12)
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, list) and len(data) > 0:
+                scores = data[0] if isinstance(data[0], list) else data
+                return {item["label"].lower(): float(item["score"]) for item in scores}
+    except Exception:
+        return None
     return None
 
 
@@ -110,17 +114,17 @@ def fallback_lexicon_scores(text: str, has_eth: bool, has_lat: bool):
         "good", "great", "amazing", "best", "love", "thanks", "thank", "proud", "brilliant",
         "excellent", "wow", "nice", "congrats", "gobez", "ameseginalew", "enameseginalen",
         "mashallah", "masha allah", "alhamdulillah", "yseral", "በጣም ጥሩ", "ጎበዝ", "እናመሰግናለን",
-        "ተባረክ", "ድንቅ", "ማሻ አላህ", "አልሀምዱሊለህ", "ይሰራል", "ደስ", "❤", "👍", "🎉", "🔥", "😊"
+        "ተባረክ", "ድንቅ", "ማሻ አላህ", "አልሀምዱሊለህ", "ይሰራል", "ደስ", "ምርጥ", "❤", "👍", "🎉", "🔥", "😊"
     ]
     neg_terms = [
         "bad", "worst", "scam", "steal", "robbery", "error", "problem", "glitch", "hack",
         "not working", "stupid", "nonsense", "broken", "failed", "delay", "ayseram", "leba",
         "ሌባ", "አይሰራም", "ችግር", "ዘረፋ", "ዝርፊያ", "ውሸት", "አልሰራልኝም", "ተበላሸ", "ብሬን በላኝ",
-        "መሀይም", "😡", "😭", "👎"
+        "መሀይም", "ብሮክራሲ", "😡", "😭", "👎"
     ]
     pos_hits = sum(1 for w in pos_terms if w in t)
     neg_hits = sum(1 for w in neg_terms if w in t)
-    is_question = "?" in t or any(q in t for q in ["how", "what", "why", "when", "እንዴት", "መቼ", "ምን", "ወይ", "indet"])
+    is_question = "?" in t or any(q in t for q in ["how", "what", "why", "when", "እንዴት", "መቼ", "ምን", "ወይ", "indet", "endate"])
 
     if pos_hits > neg_hits:
         p = np.array([0.06, 0.14, 0.80])
@@ -161,7 +165,7 @@ def predict_hybrid_sentiment(raw_text: str, hf_token: str = ""):
         mode = "Live Transformer Ensemble (HF Inference API)"
     else:
         p_xlmr = fallback_lexicon_scores(cleaned, has_ethiopic, has_latin)
-        mode = "Fast Offline Script-Aware Calibration (Add HF Token in Sidebar for Live Transformer Weights)"
+        mode = "Script-Aware Simplex Scorer (Enter HF Token in Sidebar for Live Cloud Transformer Weights)"
 
     if has_ethiopic and amh_res:
         p_neg_amh = amh_res.get("negative", amh_res.get("label_0", 0.5))
